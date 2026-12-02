@@ -126,7 +126,18 @@ import "./geometry"
 fn squared() f32 = geometry.square(3.0)
 ```
 
-The path `./geometry` resolves to `geometry.peb` next to the importing file. An import binds the module under the last part of its path. Use `.` to select a public declaration. A path such as `std/math` selects a module from the standard library.
+The path `./geometry` resolves to `geometry.peb` next to the importing file. An import binds the module under the last part of its path. Use `.` to select a public declaration.
+
+### Package imports
+
+A package is a named group of source files. The build supplies a folder for each dependency. In a package import, the first part of the path names the package. The rest selects a module in that folder.
+
+```pebble
+import "std/math"
+import "linear/matrix"
+```
+
+`std/math` selects `math` from the standard library. `linear/matrix` selects `matrix.peb` from the `linear` dependency. If the build does not supply a named dependency, report the error at the import.
 
 ### Program entry point
 
@@ -303,8 +314,10 @@ In checked mode, a count at least as large as the operand width causes a panic a
 
 A `struct` declares a named type with named fields. Write each field type after its name. Adjacent fields can share a type after the last name.
 
+When a module can use a struct type, it can read every field and supply every field in an initializer. For example, `pub struct Vec2` makes both `x` and `y` available to other modules.
+
 ```pebble
-struct Vec2 {
+pub struct Vec2 {
     x, y f32
 }
 
@@ -411,6 +424,22 @@ For a call without explicit type arguments, infer type parameters from known arg
 
 The `@` introduces a type argument list. A plain `[` after a value starts indexing or slicing.
 
+## Direct methods
+
+Use `impl Type` at module scope in the file that declares `Type`. It can appear before or after the type declaration. The checker collects the methods before it checks calls. Each type can define a method name once.
+
+```pebble
+impl Vec2 {
+    fn scaled(value Vec2, factor f32) Vec2 =
+        Vec2(x = value.x * factor, y = value.y * factor)
+}
+
+let v = Vec2(x = 3.0, y = 4.0)
+let doubled = v.scaled(2.0)
+```
+
+A dot call passes the value before the dot as the first argument. Here, `v` supplies `value` and `2.0` supplies `factor`.
+
 ## Traits
 
 A `trait` lists the function signatures a type must provide. `Self` stands for the type that implements the trait.
@@ -427,6 +456,8 @@ impl LengthSquared for Vec2 {
 ```
 
 An `impl` declares membership explicitly. Define each required function in the `impl` body with the usual `fn` syntax. Its body can contain the implementation or call an existing function. The checker verifies that each definition matches the corresponding signature with `Self` set to the implementing type.
+
+A module can declare a trait and implement it for a type imported from another module.
 
 ### Trait parameters
 
@@ -634,3 +665,17 @@ let size = label.byte_len
 ```
 
 `.byte_len` gives the number of bytes as a `usize`. In this example, `size` is `5` because `é` occupies two bytes.
+
+## C interoperability
+
+Use `extern "C" fn` to declare a function supplied by C code. The declaration must match the C signature. The checker uses that declaration to check calls. The backend follows the platform's C calling convention.
+
+```pebble
+extern "C" fn score(name cstring) u32
+
+fn example() u32 = score("sample")
+```
+
+The build can compile a local C source file to an object file and link it with the object file that iota emits. The C compiler reads any headers the C source includes. The same link step can use a prebuilt library.
+
+The first version supports integer and float parameters and results, `void` results, and `cstring` parameters. A `cstring` points to bytes that end with a zero byte. A string literal can take type `cstring`, as in the call to `score`. The compiler appends the zero byte. A run-time `str` requires an explicit conversion to zero-terminated storage.
