@@ -1,0 +1,2 @@
+# Track the Go module file despite the repository rule for kernel modules.
+!/go.mod
