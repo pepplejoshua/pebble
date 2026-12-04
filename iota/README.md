@@ -474,7 +474,60 @@ impl LengthSquared for Vec2 {
 
 An `impl` declares membership explicitly. Define each required function in the `impl` body with the usual `fn` syntax. Its body can contain the implementation or call an existing function. The checker verifies that each definition matches the corresponding signature with `Self` set to the implementing type.
 
-A module can declare a trait and implement it for a type imported from another module.
+### Where implementations can live
+
+Write `impl Trait for Type` at module scope in the file that defines the trait or the type. Each concrete type can have one implementation of a trait. A generic type belongs to the file that declares its name. Multiplication and division use both operand types to select the implementation.
+
+Define the trait in `labels.peb`:
+
+```pebble
+// labels.peb
+pub trait HasLabel {
+    fn label(value Self) str
+}
+```
+
+`geometry.peb` can implement that trait for its own `Vec2`:
+
+```pebble
+// geometry.peb
+import "./labels"
+
+pub struct Vec2 {
+    x, y f32
+}
+
+impl labels.HasLabel for Vec2 {
+    fn label(value Vec2) str = "vector"
+}
+```
+
+`app.peb` can define its own trait for `geometry.Vec2`:
+
+```pebble
+// app.peb
+import "./geometry"
+
+trait HasX {
+    fn get_x(value Self) f32
+}
+
+impl HasX for geometry.Vec2 {
+    fn get_x(value geometry.Vec2) f32 = value.x
+}
+```
+
+In `app.peb`, this declaration gives a compile error because that file defines neither the trait nor the type. The error applies even if `Vec2` has no implementation of `HasLabel` yet.
+
+```pebble
+// app.peb
+import "./geometry"
+import "./labels"
+
+impl labels.HasLabel for geometry.Vec2 {
+    fn label(value geometry.Vec2) str = "position"
+}
+```
 
 ### Trait parameters
 
@@ -501,7 +554,24 @@ fn measure(value LengthSquared + HasArea) (f32, f32) =
     (value.length_squared(), value.area())
 ```
 
-`value ShapeMetrics` makes the same requirements as the inline form. The checker checks each component trait against its own `impl`. Inside the function, operations from all component traits are available. If two traits declare an operation with the same name, name the trait in the call to choose its operation.
+`value ShapeMetrics` makes the same requirements as the inline form. The checker checks each component trait against its own `impl`. Inside the function, operations from all component traits are available.
+
+When two traits declare a method with the same name, use `Trait.method(value)` to select one. Pass the value as the first argument.
+
+```pebble
+trait PixelWidth {
+    fn width(value Self) usize
+}
+
+trait ByteWidth {
+    fn width(value Self) usize
+}
+
+fn widths(row PixelWidth + ByteWidth) (usize, usize) =
+    (PixelWidth.width(row), ByteWidth.width(row))
+```
+
+An unqualified `row.width()` gives a compile error here. The checker names both traits.
 
 ### Constraining a named type parameter
 
@@ -550,11 +620,65 @@ impl Equal for Vec2 {
 }
 ```
 
-An `Equal` implementation can target a concrete struct, enum, tuple, or array type. If the type lacks an implementation, report the error at the operator.
+An `Equal` implementation can target a concrete struct, enum, tuple, or array type. Only the module that defines `Equal` can write a direct implementation for an unnamed array or tuple. For example, this implementation belongs in that module. The same block in `app.peb` gives a compile error.
+
+```pebble
+impl Equal for [3]f32 {
+    fn equal(left, right [3]f32) bool =
+        left[0] == right[0] and
+        left[1] == right[1] and
+        left[2] == right[2]
+}
+```
+
+`app.peb` can define a named type around the array and implement `Equal` for that type:
+
+```pebble
+struct Rgb {
+    channels [3]f32
+}
+
+impl Equal for Rgb {
+    fn equal(left, right Rgb) bool =
+        left.channels[0] == right.channels[0] and
+        left.channels[1] == right.channels[1] and
+        left.channels[2] == right.channels[2]
+}
+```
+
+If the type lacks an implementation, report the error at the operator.
 
 #### Ordering
 
-`<`, `<=`, `>`, and `>=` use the `Compare` trait for two operands of the same type. The implementation returns one of four outcomes. Each operator tests that outcome and produces a `bool`.
+`<`, `<=`, `>`, and `>=` use the `Compare` trait for two operands of the same type. The implementation returns an `Ordering`. Each operator tests that outcome and produces a `bool`.
+
+```pebble
+enum Ordering {
+    Less
+    Equal
+    Greater
+    Unordered
+}
+
+trait Compare {
+    fn compare(left, right Self) Ordering
+}
+
+struct Reading {
+    value f64
+}
+
+impl Compare for Reading {
+    fn compare(left, right Reading) Ordering {
+        if left.value < right.value { return Ordering.Less }
+        if left.value > right.value { return Ordering.Greater }
+        if left.value == right.value { return Ordering.Equal }
+        return Ordering.Unordered
+    }
+}
+```
+
+If either `Reading` contains NaN, `compare` returns `Ordering.Unordered`.
 
 | Outcome | Operators that return `true` |
 | --- | --- |
@@ -580,9 +704,28 @@ impl Add for Vec2 {
 
 #### Multiplication and division
 
-`Multiply` defines `*`, and `Divide` defines `/`. Each trait specifies the right operand type and the result type. The type in the `impl` supplies the left operand type. For each operator, the checker selects at most one implementation for each ordered pair of concrete operand types. That implementation fixes the result type.
+`Multiply` defines `*`, and `Divide` defines `/`. Each trait specifies the right operand type and the result type. The type after `for` supplies the left operand type. For each operator, the checker selects at most one implementation for each ordered pair of concrete operand types. That implementation fixes the result type. The implementation can live in the file that defines the trait or in the file that defines either operand type.
 
-For example, if `v` is a `Vec2` and `scale` is an `f32`, `v * scale` and `v / scale` can each return a `Vec2`. To support `scale * v`, define a separate implementation with `f32` on the left and `Vec2` on the right.
+```pebble
+trait Multiply[R, Out] {
+    fn multiply(left Self, right R) Out
+}
+
+impl Multiply[f32, Vec2] for Vec2 {
+    fn multiply(left Vec2, right f32) Vec2 =
+        Vec2(x = left.x * right, y = left.y * right)
+}
+
+impl Multiply[Vec2, Vec2] for f32 {
+    fn multiply(left f32, right Vec2) Vec2 =
+        Vec2(x = left * right.x, y = left * right.y)
+}
+
+fn scale(value Vec2, factor f32) Vec2 = value * factor
+fn scale_left(value Vec2, factor f32) Vec2 = factor * value
+```
+
+These are separate implementations for `Vec2 * f32` and `f32 * Vec2`. Both can live in the file that defines `Vec2`. Both return `Vec2`.
 
 #### Negation
 
