@@ -1,5 +1,0 @@
-grammar/node_modules/
-grammar/build/
-grammar/*.wasm
-target/
-/extension.wasm
