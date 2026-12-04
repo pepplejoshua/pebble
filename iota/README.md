@@ -143,7 +143,7 @@ import "./geometry"
 fn squared() f32 = geometry.square(3.0)
 ```
 
-The path `./geometry` resolves to `geometry.peb` next to the importing file. An import binds the module under the last part of its path. Use `.` to select a public declaration.
+The path `./geometry` resolves to `geometry.peb` next to the importing file. Use `.` to select a public declaration.
 
 ### Package imports
 
@@ -155,6 +155,65 @@ import "linear/matrix"
 ```
 
 `std/math` selects `math` from the standard library. `linear/matrix` selects `matrix.peb` from the `linear` dependency. If the build does not supply a named dependency, report the error at the import.
+
+### Import names
+
+An import uses the last part of its path as its local name. Use `as` to give it a different name.
+
+```pebble
+import "std/math"
+import "linear/math" as linalg
+```
+
+Here, `math` refers to `std/math` and `linalg` refers to `linear/math`. If both imports use the same name, the compiler reports the conflict at both import lines.
+
+### Project layout
+
+A program can use a few `.peb` files connected by relative imports. Here, `main.peb` can import `./geometry` from the same folder.
+
+```text
+main.peb
+geometry.peb
+```
+
+An organized project can put its source files under `app/`.
+
+```text
+project/
+  app/
+    main.peb
+    geometry/
+      vec.peb
+  vendor/
+    linear/
+      matrix.peb
+```
+
+From `app/main.peb`, `import "./geometry/vec"` loads the local module. If the build supplies `vendor/linear/` under the name `linear`, `import "linear/matrix"` loads its `matrix.peb`. The build's dependency mapping determines which folders are packages.
+
+### Import cycles
+
+Modules in the same package can import each other. Relative imports between loose files can also form a cycle. Register each module before following its imports. Collect declarations from the loaded modules before checking function bodies.
+
+```pebble
+// geometry.peb
+import "./labels"
+
+pub struct Vec2 {
+    x, y f32
+}
+
+pub fn name(value Vec2) str = labels.describe(value)
+```
+
+```pebble
+// labels.peb
+import "./geometry"
+
+pub fn describe(value geometry.Vec2) str = "vector"
+```
+
+Build dependencies between packages must form a graph without cycles. Report a cycle with the packages in order and point to each dependency in it.
 
 ### Program entry point
 
