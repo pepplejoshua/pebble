@@ -4,13 +4,30 @@ iota is the codename for the Pebble v3 rewrite.
 
 ## Statements and line breaks
 
-The lexer emits `NEWLINE` tokens. A newline ends a complete statement. A statement can also end before `}` or at the end of the file.
+iota follows [Go's newline rule](https://go.dev/ref/spec#Semicolons). At a newline or the end of the file, the lexer inserts a statement terminator after an identifier, a literal, `break`, `continue`, `return`, `)`, `]`, `}`, or the postfix operator `?` or `!`. The rule applies inside parentheses and brackets too. A statement can also end immediately before `}`.
 
-The parser treats newlines as whitespace inside parentheses and brackets. It also skips a newline when it still expects more input, such as after `=` or a binary operator. To split a call across lines, start the argument list on the same line as the function name.
+To continue an expression, break the line after `=`, a binary operator, or an opening delimiter. A call's opening `(` stays on the same line as the expression being called. In a comma-separated list, put a comma after the last item if the closing delimiter is on the next line.
 
 ```pebble
 let sum = 4 +
     5
+```
+
+```pebble
+let sum = 4
+    + 5 // Error. The previous line ended the declaration.
+```
+
+```pebble
+let sum = add(
+    1,
+    2 // Error. Add a comma before the newline.
+)
+```
+
+```pebble
+let sum = (add
+    (1, 2)) // Error. The outer parentheses do not continue the call.
 ```
 
 ## Expression evaluation
@@ -68,11 +85,11 @@ Use `=` for a single-expression body. The value of that expression is the functi
 ```pebble
 fn distance_squared(x1, y1, x2, y2 f32) f32 = sum_squares(
     x2 - x1,
-    y2 - y1
+    y2 - y1,
 )
 ```
 
-The newlines inside `sum_squares(...)` are whitespace. The newline after `)` ends the declaration. A newline immediately after `=` also works because the parser still expects the body.
+The commas let the argument list continue across lines. Without the comma after `y2 - y1`, the lexer inserts a terminator before `)`. The newline after `)` ends the declaration. A break immediately after `=` also works, as in the `apply` example below.
 
 ### Function values
 
@@ -182,7 +199,7 @@ fn clamp(value, lower, upper f32) f32 {
 }
 ```
 
-An `else` or `else if` can follow the closing `}` on the same line or after a newline. The parser treats it as part of the same `if` statement.
+Write the opening `{` on the same line as the end of the condition. Write `else` and `else if` on the same line as the preceding `}`. A newline in either position inserts a terminator.
 
 ### Boolean operators
 
