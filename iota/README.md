@@ -696,3 +696,12 @@ fn example() u32 = score("sample")
 The build can compile a local C source file to an object file and link it with the object file that iota emits. The C compiler reads any headers the C source includes. The same link step can use a prebuilt library.
 
 The first version supports integer and float parameters and results, `void` results, and `cstring` parameters. A `cstring` points to bytes that end with a zero byte. A string literal can take type `cstring`, as in the call to `score`. The compiler appends the zero byte. A run-time `str` requires an explicit conversion to zero-terminated storage.
+
+## Deferred memory model
+
+Use these cases to define the memory rules. Add cases as design and implementation expose new ones.
+
+- **Values and storage.** Define what a read, write, copy, move, or borrow does for each type. Include arrays, structs, tuples, enum payloads, and fields that hold views. Explain which operations need an address and when two values can reach the same storage.
+- **Views of local storage.** Follow a slice returned from a local array and a `str` view into local or temporary storage. Define what changes when the source moves, the program replaces its storage, or its lifetime ends. Include the case where the old bytes still exist.
+- **Closure captures.** Follow a closure that reads or writes a local, then escapes the local's scope. Define which captures copy, move, or borrow and who owns the captured storage.
+- **C string conversion.** Follow a `str` converted for a C call. Define who owns the zero-terminated storage, when it can be released, and what must happen if C keeps its address after the call.
