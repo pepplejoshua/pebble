@@ -1,0 +1,233 @@
+// An implementation of a growable string type
+import "std:mem";
+
+extern {
+    fn strlen(s str) usize;
+    fn strcmp(a str, b str) int;
+    fn memcmp(a *void, b *void, n usize) int;
+}
+
+type String = struct {
+    data *char;
+    len usize;
+    capacity usize;
+
+    fn grow(self *String, new_cap usize) void {
+        if new_cap == 0 {
+            new_cap = 16; // Minimum capacity
+        }
+        self.data = mem::realloc(self.data, (sizeof char) * new_cap);
+        self.capacity = new_cap;
+    }
+
+    fn push_char(self *String, c char) void {
+        if self.len + 1 >= self.capacity {
+            var new_cap = self.capacity;
+            if new_cap == 0 {
+                new_cap = 16;
+            } else {
+                new_cap = new_cap * 2;
+            }
+            self.grow(new_cap);
+        }
+
+        *(self.data + self.len) = c;
+        self.len++;
+        *(self.data + self.len) = '\0';
+    }
+
+    fn push_str(self *String, new_str str) void {
+        var len = strlen(new_str);
+        if (len == 0) {
+            return; // Nothing to append
+        }
+
+        // Reserve space for the new string plus null terminator
+        self.reserve(len);
+
+        // Copy the new string
+        var dst = self.data + self.len;
+        var src = new_str;
+        mem::copy(dst, src, len);
+
+        // Update length and null-terminate
+        self.len += len;
+        *(self.data + self.len) = '\0';
+    }
+
+    fn reserve(self *String, additional usize) void {
+        var needed = self.len + additional + 1;
+        if (needed > self.capacity) {
+            var new_cap = self.capacity;
+            if (new_cap == 0) {
+                new_cap = 16; // Minimum capacity
+            }
+            while (new_cap < needed) {
+                new_cap = new_cap * 2;
+            }
+            self.grow(new_cap);
+        }
+    }
+
+    fn as_str(self String) str {
+        if self.data == nil {
+            return "";
+        }
+        return self.data as str;
+    }
+
+    fn as_slice(self String) []char {
+        return self.data[:self.len];
+    }
+
+    fn is_empty(self String) bool {
+        return self.len == 0;
+    }
+
+    fn clear(self *String) void {
+        self.len = 0;
+        if (self.data != nil) {
+            *self.data = '\0';
+        }
+    }
+
+    fn shrink_to_fit(self *String) void {
+        if (self.capacity > self.len + 1) {
+            if (self.len == 0) {
+                if (self.data != nil) {
+                    mem::delete(self.data);
+                    self.data = nil;
+                }
+                self.capacity = 0;
+            } else {
+                self.data = mem::realloc(self.data, self.len + 1);
+                self.capacity = self.len + 1;
+            }
+        }
+    }
+
+    fn eq(self String, b String) bool {
+        if (self.len != b.len) {
+            return false;
+        }
+        if (self.len == 0) {
+            return true; // Both empty
+        }
+        return memcmp(self.data, b.data, self.len) == 0;
+    }
+
+    fn starts_with(self String, prefix str) bool {
+        var prefix_len = strlen(prefix);
+        if (prefix_len > self.len) {
+            return false;
+        }
+        return memcmp(self.data, prefix, prefix_len) == 0;
+    }
+
+    fn ends_with(self String, suffix str) bool {
+        var suffix_len = strlen(suffix);
+        if (suffix_len > self.len) {
+            return false;
+        }
+        var start_pos = self.len - suffix_len;
+        return memcmp((self.data + start_pos), suffix, suffix_len) == 0;
+    }
+
+    fn find(self String, needle str) ?isize {
+        var needle_len = strlen(needle);
+        if (needle_len == 0) {
+            return some 0;
+        }
+        if (needle_len > self.len) {
+            return none; // Not found
+        }
+
+        var i = 0;
+        while (i <= self.len - needle_len) {
+            if (memcmp((self.data + i), needle, needle_len) == 0) {
+                return some i;
+            }
+            i++;
+        }
+        return none; // Not found
+    }
+
+    fn substr(self String, start usize, count usize) String {
+        if (start >= self.len) {
+            return new();
+        }
+        var actual_count = count;
+        if (start + count > self.len) {
+            actual_count = self.len - start;
+        }
+
+        var result = new();
+        result.reserve(actual_count);
+
+        if (actual_count > 0) {
+            mem::copy(result.data, (self.data + start), actual_count);
+            result.len = actual_count;
+            *(result.data + result.len) = '\0';
+        }
+
+        return result;
+    }
+
+    fn insert(self *String, pos usize, new_str str) void {
+        var insert_len = strlen(new_str);
+        if (insert_len == 0) {
+            return; // Nothing to insert
+        }
+
+        if (pos > self.len) {
+            pos = self.len; // Clamp to end
+        }
+
+        self.reserve(insert_len);
+
+        // Shift existing data
+        if (pos < self.len) {
+            mem::copy((self.data + pos + insert_len), (self.data + pos), self.len - pos);
+        }
+
+        // Insert new data
+        mem::copy((self.data + pos), new_str, insert_len);
+        self.len += insert_len;
+        *(self.data + self.len) = '\0';
+    }
+
+    fn remove(self *String, pos usize, count usize) void {
+        if (pos >= self.len || count == 0) {
+            return; // Nothing to remove
+        }
+
+        var actual_count = count;
+        if (pos + count > self.len) {
+            actual_count = self.len - pos;
+        }
+
+        if (pos + actual_count < self.len) {
+            mem::copy((self.data + pos), (self.data + pos + actual_count), self.len - pos - actual_count);
+        }
+
+        self.len -= actual_count;
+        *(self.data + self.len) = '\0';
+    }
+};
+
+fn new() String {
+    return String.{
+        data = nil,
+        capacity = 0,
+        len = 0,
+    };
+}
+
+fn delete(s *String) void {
+    if (s.data != nil) {
+        mem::delete(s.data);
+    }
+    s.data = nil;
+    s.len = 0;
+    s.capacity = 0;
+}

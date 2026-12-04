@@ -313,7 +313,8 @@ func isRuntimeDir(dir string) bool {
 // of runtime/), in this order:
 //
 //  1. A std/ sibling of the running binary's own location (the layout `make
-//     install` creates by symlinking compiler/std next to pebc).
+//     install` creates by symlinking compiler/std next to pebc), then
+//     compiler/std/ beside a checkout build.
 //  2. The working directory walked upward (up to 6 levels) exactly the way
 //     locateRuntimeRoot does.
 //
@@ -322,6 +323,9 @@ func isRuntimeDir(dir string) bool {
 func locateStdRoot() (string, error) {
 	if dir := executableDirFunc(); dir != "" {
 		if candidate := filepath.Join(dir, "std"); isStdDir(candidate) {
+			return candidate, nil
+		}
+		if candidate := filepath.Join(dir, "compiler", "std"); isStdDir(candidate) {
 			return candidate, nil
 		}
 	}
@@ -434,7 +438,8 @@ func isStdDir(dir string) bool {
 // of runtime/), in this order:
 //
 //  1. A prelude/ sibling of the running binary's own location (the layout `make
-//     install` creates by symlinking compiler/prelude next to pebc).
+//     install` creates by symlinking compiler/prelude next to pebc), then
+//     compiler/prelude/ beside a checkout build.
 //  2. The working directory walked upward (up to 6 levels) exactly the way
 //     locateStdRoot does.
 //
@@ -443,6 +448,9 @@ func isStdDir(dir string) bool {
 func locatePreludeRoot() (string, error) {
 	if dir := executableDirFunc(); dir != "" {
 		if candidate := filepath.Join(dir, "prelude"); isPreludeDir(candidate) {
+			return candidate, nil
+		}
+		if candidate := filepath.Join(dir, "compiler", "prelude"); isPreludeDir(candidate) {
 			return candidate, nil
 		}
 	}

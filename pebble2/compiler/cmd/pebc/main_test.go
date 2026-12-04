@@ -498,6 +498,27 @@ func TestLocateStdRootPrefersBinaryRelative(t *testing.T) {
 	}
 }
 
+func TestLocateAssetsFromCheckoutBinary(t *testing.T) {
+	root := makeFakeCheckout(t)
+	compiler := filepath.Join(root, "compiler")
+	prelude := filepath.Join(compiler, "prelude")
+	if err := os.Mkdir(prelude, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(prelude, "runtime.peb"), "")
+	defer setExecutableDirForTest(t, root)()
+	chdirForTest(t, t.TempDir())
+
+	std, err := locateStdRoot()
+	if want := filepath.Join(compiler, "std"); err != nil || std != want {
+		t.Fatalf("locateStdRoot() = %q, %v; want %q", std, err, want)
+	}
+	got, err := locatePreludeRoot()
+	if err != nil || got != prelude {
+		t.Fatalf("locatePreludeRoot() = %q, %v; want %q", got, err, prelude)
+	}
+}
+
 func TestLocateRuntimeRootFallsBackToCwdWalk(t *testing.T) {
 	checkout := makeFakeCheckout(t)
 	defer setExecutableDirForTest(t, t.TempDir())()
@@ -624,7 +645,7 @@ func TestCanonicalDaemonRootUnifiesSubdirectories(t *testing.T) {
 		t.Skipf("cannot find repo root: %v", err)
 	}
 	// Any two real subdirectories of the same checkout (mirroring examples/,
-	// playground/, compiler/std/ in the real repo -- the exact scattering
+	// examples/, compiler/std/ in the real repo -- the exact scattering
 	// that motivated this) must canonicalize to the SAME root, not each get
 	// treated as its own project.
 	subA := filepath.Join(repoRoot, "compiler")
@@ -655,7 +676,7 @@ func TestDaemonSocketPathSharedAcrossSubdirectories(t *testing.T) {
 	t.Cleanup(func() { daemonStateDir = orig })
 
 	subA := filepath.Join(repoRoot, "examples")
-	subB := filepath.Join(repoRoot, "playground")
+	subB := filepath.Join(repoRoot, "tests")
 	pathA := daemonSocketPath(subA)
 	pathB := daemonSocketPath(subB)
 	if pathA != pathB {

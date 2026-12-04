@@ -6,7 +6,6 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 
 	"github.com/pepplejoshua/pebble/compiler/internal/diagnostic"
@@ -135,9 +134,5 @@ func inferenceRepoRoot(t *testing.T) string {
 	if !ok {
 		t.Fatal("cannot locate repository")
 	}
-	root := filepath.Clean(filepath.Join(filepath.Dir(filename), "..", "..", ".."))
-	if !strings.HasSuffix(filepath.ToSlash(root), "/pebble") {
-		t.Fatalf("unexpected repository root %s", root)
-	}
-	return root
+	return filepath.Clean(filepath.Join(filepath.Dir(filename), "..", "..", ".."))
 }

@@ -24,8 +24,15 @@ REPO_ROOT := $(realpath $(COMPILER_DIR)..)
 STD_SRC := $(COMPILER_DIR)std
 PRELUDE_SRC := $(COMPILER_DIR)prelude
 RUNTIME_SRC := $(REPO_ROOT)/runtime
+CHECKOUT_BINARY := $(REPO_ROOT)/pebc
 
-.PHONY: install uninstall
+.PHONY: build clean install uninstall
+
+build:
+	cd "$(COMPILER_DIR)" && go build -o "$(CHECKOUT_BINARY)" ./cmd/pebc
+
+clean:
+	rm -f "$(CHECKOUT_BINARY)"
 
 install:
 	@mkdir -p $(TARGET)

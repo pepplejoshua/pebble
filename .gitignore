@@ -1,4 +1,6 @@
 /pebc
+/pebble1/pebcv1
+/pebble2/pebc
 output
 output.c
 temp
@@ -54,6 +56,7 @@ grammars
 
 # Kernel Module Compile Results
 *.mod*
+!/pebble2/compiler/go.mod
 *.cmd
 .tmp_versions/
 modules.order

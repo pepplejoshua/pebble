@@ -1,12 +1,19 @@
-# Pebble Compiler
+# Pebble 2 Compiler
 
-This directory contains the permanent Go implementation of the Pebble
-compiler.
+Pebble 2 is the Go implementation of the Pebble compiler. Build it with Go 1.26
+or later and use a C compiler to build Pebble programs.
 
-The C prototype remains in `../src` while behavior is specified and replaced.
-It is a behavioral reference, not the architecture for this implementation.
-The compiler specification lives in `../spec/compiler` and the source-driven
-language tests live in `../tests`.
+From this directory, run:
+
+```sh
+make
+../pebc -run ../examples/bubble_sort.peb
+```
+
+The binary is placed next to `../runtime`, so it can compile programs from
+other directories. Use `make install` to install it with the runtime, standard
+library, and prelude. The [compiler specification](../spec/compiler/README.md)
+and [language tests](../tests/README.md) are part of Pebble 2.
 
 ## Planned shape
 
@@ -89,6 +96,3 @@ The Go compiler replaces the prototype phase by phase:
 4. type storage, inference, and semantic checking;
 5. typed IR, generic specialization, and lowering;
 6. C backend, runtime ABI, and toolchain driver.
-
-The root build switches to this compiler only after the standard library,
-examples, and source test corpus pass through the Go implementation.
