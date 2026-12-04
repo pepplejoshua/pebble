@@ -72,7 +72,7 @@ A constant expression can use integer literals, other constants, and built-in in
 
 ## Functions
 
-Write each parameter type after its name. Adjacent parameters with the same type can share a type after the last name. Write the result type after the parameter list. A block body uses `return` to give a value.
+Write each parameter type after its name. Adjacent parameters with the same type can share a type after the last name. If the function returns a value, write its result type after the parameter list. A block body uses `return` to give a value.
 
 ```pebble
 fn sum_squares(x, y f32) f32 {
@@ -91,9 +91,23 @@ fn distance_squared(x1, y1, x2, y2 f32) f32 = sum_squares(
 
 The commas let the argument list continue across lines. Without the comma after `y2 - y1`, the lexer inserts a terminator before `)`. The newline after `)` ends the declaration. A break immediately after `=` also works, as in the `apply` example below.
 
+### Functions with no result
+
+Omit the result type. Put `{` or `=` immediately after the parameter list on the same line. A block can end on its own or use a bare `return` to exit early. An expression body must produce no value.
+
+```pebble
+fn check_positive(value i32) {
+    require value > 0
+}
+
+fn check_count(count i32) = check_positive(count)
+```
+
+`fn five() = 5` gives a compile error. Declare an `i32` result with `fn five() i32 = 5`.
+
 ### Function values
 
-A declared function can be passed as a value. Write the function type as `fn`, the parameter types in parentheses, and the result type. The checker verifies the signature when a function is passed as an argument.
+A declared function can be passed as a value. Write the function type as `fn` followed by the parameter types in parentheses. Add the result type if the function returns a value. The checker verifies the signature when a function is passed as an argument.
 
 ```pebble
 fn square(value i32) i32 = value * value
@@ -105,6 +119,12 @@ let result = apply(square, 4)
 ```
 
 Call a function value with the usual argument list. Here, `operation(value)` calls `square`, and `result` is `16`.
+
+```pebble
+fn run_check(check fn(i32), value i32) = check(value)
+```
+
+The type `fn(i32)` takes an `i32` and returns no value.
 
 ### Anonymous functions
 
@@ -220,11 +240,11 @@ Build dependencies between packages must form a graph without cycles. Report a c
 The file selected for an executable supplies one entry function named `main`. It takes an empty parameter list. In an imported module, a function named `main` is an ordinary function.
 
 ```pebble
-fn main() void {
+fn main() {
 }
 ```
 
-When `fn main() void` returns normally, the program exits with status `0`. To supply an exit status, use an `i32` result, as in `fn main() i32 = 1`.
+When `fn main()` returns normally, the program exits with status `0`. To supply an exit status, use an `i32` result, as in `fn main() i32 = 1`.
 
 ### Panics
 
@@ -519,6 +539,7 @@ A dot call passes the value before the dot as the first argument. Here, `v` supp
 ## Traits
 
 A `trait` lists the function signatures a type must provide. `Self` stands for the type that implements the trait.
+If a trait method returns no value, end its signature after the parameter list.
 
 ```pebble
 trait LengthSquared {
@@ -891,13 +912,16 @@ Use `extern "C" fn` to declare a function supplied by C code. The declaration mu
 
 ```pebble
 extern "C" fn score(name cstring) u32
+extern "C" fn reset_score()
 
 fn example() u32 = score("sample")
 ```
 
 The build can compile a local C source file to an object file and link it with the object file that iota emits. The C compiler reads any headers the C source includes. The same link step can use a prebuilt library.
 
-The first version supports integer and float parameters and results, `void` results, and `cstring` parameters. A `cstring` points to bytes that end with a zero byte. A string literal can take type `cstring`, as in the call to `score`. The compiler appends the zero byte. A run-time `str` requires an explicit conversion to zero-terminated storage.
+The first version supports integer and float parameters and results, and `cstring` parameters. For a C function that returns `void`, omit the result type in the iota declaration, as in `reset_score`.
+
+A `cstring` points to bytes that end with a zero byte. A string literal can take type `cstring`, as in the call to `score`. The compiler appends the zero byte. A run-time `str` requires an explicit conversion to zero-terminated storage.
 
 ## Deferred memory model
 
