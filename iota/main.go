@@ -13,9 +13,13 @@ func main() {
 			b
 		`,
 	)
-	state := lexer.Lex(src)
+	s := &lexer.State{
+		Tokens:     []lexer.Token{},
+		Diagnostic: []lexer.Diagnostic{},
+	}
+	lexer.Lex(s, src)
 
-	for _, token := range state.Tokens {
-		fmt.Printf("%s\n", token.ToString(state))
+	for _, token := range s.Tokens {
+		fmt.Printf("%s\n", token.ToString(s))
 	}
 }
