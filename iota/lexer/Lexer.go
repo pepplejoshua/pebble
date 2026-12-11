@@ -4,6 +4,7 @@ type DiagnosticCode uint8
 
 const (
 	InvalidToken DiagnosticCode = iota
+	UnimplementedOperator
 	UnterminatedString
 	UnterminatedCharacter
 	UnknownCharacterEscape
@@ -16,6 +17,7 @@ type Diagnostic struct {
 }
 
 type State struct {
+	SeenEof    bool
 	Tokens     []Token
 	Diagnostic []Diagnostic
 	src        []byte
@@ -59,8 +61,8 @@ func shouldTerminate(token *Token) bool {
 		String,
 		Char,
 		RParen,
-		RBrace,
-		RBracket,
+		RCurlyBrace,
+		RSquareBracket,
 		OptionalUnwrap,
 		ResultUnwrap,
 		True,
@@ -78,19 +80,16 @@ func (s *State) peekChar() (bool, byte) {
 	return false, 0
 }
 
-func (s *State) curChar() (bool, byte) {
-	if s.idx < len(s.src) {
-		return true, s.src[s.idx+1]
-	}
-
-	return false, 0
+func (s *State) curChar() byte {
+	return s.src[s.idx]
 }
 
 func (s *State) advanceIdx() (bool, byte) {
 	if s.idx+1 < len(s.src) {
 		s.idx += 1
 		return true, s.src[s.idx]
-	} else if s.idx == len(s.src)-1 {
+	} else if s.idx == len(s.src)-1 && !s.SeenEof {
+		s.SeenEof = true
 		// EOF
 		s.handleTerminate()
 		s.Tokens = append(s.Tokens, Token{
@@ -98,7 +97,6 @@ func (s *State) advanceIdx() (bool, byte) {
 			Start: s.idx,
 			End:   s.idx,
 		})
-		s.idx += 1 // now it is invalid
 	}
 	return false, 0
 }
@@ -116,9 +114,9 @@ func (s *State) handleTerminate() {
 }
 
 func (s *State) skipWs() {
-	curChar := s.src[s.idx]
+	curChar := s.curChar()
 
-	for s.idx < len(s.Tokens) && isWs(curChar) {
+	for !s.SeenEof && isWs(curChar) {
 		switch curChar {
 		case '\n':
 			s.handleTerminate()
@@ -131,6 +129,14 @@ func (s *State) skipWs() {
 	}
 }
 
+func makeToken(kind Kind, start int, end int) Token {
+	return Token{
+		Kind:  Comma,
+		Start: start,
+		End:   end,
+	}
+}
+
 func (s *State) lexNumber()
 
 func (s *State) lexString()
@@ -140,23 +146,230 @@ func (s *State) lexChar()
 func (s *State) lexName()
 
 func (s *State) lexOperator() {
-	curChar =
-}
+	curChar := s.curChar()
 
-// case '/':
-// 		ok, peeked := s.peekChar()
-// 		if !ok || peeked != '/' {
-// 			return
-// 		}
-//
-// 		s.advanceIdx()
-// 		ok, curChar = s.advanceIdx()
-// 		if ok {
-// 			for ok && curChar != '\n' {
-// 				ok, curChar = s.advanceIdx()
-// 			}
-// 			s.advanceIdx() // attempt to skip the newline
-// 		}
+	switch curChar {
+	case '+':
+		ok, peeked := s.peekChar()
+		if ok && peeked == '=' {
+			token := makeToken(PlusAssign, s.idx, s.idx+2)
+			s.advanceIdx()
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		} else {
+			token := makeToken(Plus, s.idx, s.idx+1)
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		}
+	case '-':
+		ok, peeked := s.peekChar()
+		if ok && peeked == '=' {
+			token := makeToken(MinusAssign, s.idx, s.idx+2)
+			s.advanceIdx()
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		} else {
+			token := makeToken(Minus, s.idx, s.idx+1)
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		}
+	case '*':
+		ok, peeked := s.peekChar()
+		if ok && peeked == '=' {
+			token := makeToken(MultAssign, s.idx, s.idx+2)
+			s.advanceIdx()
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		} else {
+			token := makeToken(Mult, s.idx, s.idx+1)
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		}
+	case '/':
+		ok, peeked := s.peekChar()
+		if ok && peeked == '=' {
+			token := makeToken(DivAssign, s.idx, s.idx+2)
+			s.advanceIdx()
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		} else if ok && peeked == '/' {
+			s.advanceIdx()
+			ok, curChar := s.advanceIdx()
+			if ok {
+				for ok && curChar != '\n' {
+					ok, curChar = s.advanceIdx()
+				}
+				s.advanceIdx() // attempt to skip the newline
+			}
+		} else {
+			token := makeToken(Div, s.idx, s.idx+1)
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		}
+	case '%':
+		ok, peeked := s.peekChar()
+		if ok && peeked == '=' {
+			token := makeToken(ModuloAssign, s.idx, s.idx+2)
+			s.advanceIdx()
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		} else {
+			token := makeToken(Modulo, s.idx, s.idx+1)
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		}
+	case '&':
+		ok, peeked := s.peekChar()
+		if ok && peeked == '=' {
+			token := makeToken(BitwiseAndAssign, s.idx, s.idx+2)
+			s.advanceIdx()
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		} else {
+			token := makeToken(BitwiseAnd, s.idx, s.idx+1)
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		}
+	case '|':
+		ok, peeked := s.peekChar()
+		if ok && peeked == '=' {
+			token := makeToken(BitwiseOrAssign, s.idx, s.idx+2)
+			s.advanceIdx()
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		} else {
+			token := makeToken(BitwiseOr, s.idx, s.idx+1)
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		}
+	case '^':
+		ok, peeked := s.peekChar()
+		if ok && peeked == '=' {
+			token := makeToken(BitwiseXorAssign, s.idx, s.idx+2)
+			s.advanceIdx()
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		} else {
+			token := makeToken(BitwiseXor, s.idx, s.idx+1)
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		}
+	case '~':
+		ok, peeked := s.peekChar()
+		if ok && peeked == '=' {
+			token := makeToken(BitwiseNotAssign, s.idx, s.idx+2)
+			s.advanceIdx()
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		} else {
+			token := makeToken(BitwiseNot, s.idx, s.idx+1)
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		}
+	case '=':
+		ok, peeked := s.peekChar()
+		if ok && peeked == '=' {
+			token := makeToken(CompEqual, s.idx, s.idx+2)
+			s.advanceIdx()
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		} else if ok && peeked == '>' {
+			token := makeToken(FatArrow, s.idx, s.idx+2)
+			s.advanceIdx()
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		} else {
+			token := makeToken(Assign, s.idx, s.idx+1)
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		}
+	case '!':
+		token := makeToken(OptionalUnwrap, s.idx, s.idx+1)
+		s.advanceIdx()
+		s.Tokens = append(s.Tokens, token)
+	case '?':
+		token := makeToken(ResultUnwrap, s.idx, s.idx+1)
+		s.advanceIdx()
+		s.Tokens = append(s.Tokens, token)
+	case '<':
+		ok, peeked := s.peekChar()
+		if ok && peeked == '=' {
+			token := makeToken(LessEqual, s.idx, s.idx+2)
+			s.advanceIdx()
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		} else {
+			token := makeToken(LessThan, s.idx, s.idx+1)
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		}
+	case '>':
+		ok, peeked := s.peekChar()
+		if ok && peeked == '=' {
+			token := makeToken(GreaterEqual, s.idx, s.idx+2)
+			s.advanceIdx()
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		} else {
+			token := makeToken(GreaterThan, s.idx, s.idx+1)
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		}
+	case '.':
+		ok, peeked := s.peekChar()
+		if ok && peeked == '.' {
+			token := makeToken(Range, s.idx, s.idx+2)
+			s.advanceIdx()
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		} else {
+			token := makeToken(MemberAccess, s.idx, s.idx+1)
+			s.advanceIdx()
+			s.Tokens = append(s.Tokens, token)
+		}
+	case '(':
+		token := makeToken(LParen, s.idx, s.idx+1)
+		s.advanceIdx()
+		s.Tokens = append(s.Tokens, token)
+	case ')':
+		token := makeToken(RParen, s.idx, s.idx+1)
+		s.advanceIdx()
+		s.Tokens = append(s.Tokens, token)
+	case '[':
+		token := makeToken(LSquareBracket, s.idx, s.idx+1)
+		s.advanceIdx()
+		s.Tokens = append(s.Tokens, token)
+	case ']':
+		token := makeToken(RSquareBracket, s.idx, s.idx+1)
+		s.advanceIdx()
+		s.Tokens = append(s.Tokens, token)
+	case '{':
+		token := makeToken(LCurlyBrace, s.idx, s.idx+1)
+		s.advanceIdx()
+		s.Tokens = append(s.Tokens, token)
+	case '}':
+		token := makeToken(RCurlyBrace, s.idx, s.idx+1)
+		s.advanceIdx()
+		s.Tokens = append(s.Tokens, token)
+	case '@':
+		token := makeToken(At, s.idx, s.idx+1)
+		s.advanceIdx()
+		s.Tokens = append(s.Tokens, token)
+	case ',':
+		token := makeToken(Comma, s.idx, s.idx+1)
+		s.advanceIdx()
+		s.Tokens = append(s.Tokens, token)
+	default:
+		invalid := makeToken(Invalid, s.idx, s.idx+1)
+		s.Tokens = append(s.Tokens, invalid)
+		s.Diagnostic = append(s.Diagnostic, Diagnostic{
+			Start: invalid.Start,
+			End:   invalid.End,
+			Code:  UnimplementedOperator,
+		})
+		s.advanceIdx()
+	}
+}
 
 func InitState(source []byte) *State {
 	return &State{
@@ -164,6 +377,7 @@ func InitState(source []byte) *State {
 		Diagnostic: make([]Diagnostic, 0),
 		src:        source,
 		idx:        0,
+		SeenEof:    false,
 	}
 }
 
@@ -171,7 +385,7 @@ func Lex(s *State, source []byte) {
 	for s.idx < len(s.src) {
 		s.skipWs()
 
-		curChar := s.src[s.idx]
+		curChar := s.curChar()
 
 		switch curChar {
 		case '+', '-', '*',
@@ -200,7 +414,7 @@ func Lex(s *State, source []byte) {
 					End:   invalid.End,
 					Code:  InvalidToken,
 				})
-				s.idx += 1
+				s.advanceIdx()
 			}
 		}
 	}
