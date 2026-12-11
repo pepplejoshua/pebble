@@ -42,26 +42,36 @@ const (
 
 	LParen
 	RParen
-	LBracket
-	RBracket
-	LBrace
-	RBrace
+	LSquareBracket
+	RSquareBracket
+	LCurlyBrace
+	RCurlyBrace
 	Comma
-	Member
+	MemberAccess
 	At
+	Assign
 	Plus
+	PlusAssign
 	Minus
+	MinusAssign
 	Mult
+	MultAssign
 	Div
+	DivAssign
 	Modulo
-	BitwiseAnd     // &
-	BitwiseOr      // |
-	BitwiseXor     // ^
-	BitwiseNot     // ~
+	ModuloAssign
+	BitwiseAnd // &
+	BitwiseAndAssign
+	BitwiseOr // |
+	BitwiseOrAssign
+	BitwiseXor // ^
+	BitwiseXorAssign
+	BitwiseNot // ~
+	BitwiseNotAssign
 	OptionalUnwrap // !
 	ResultUnwrap   // ?
-	Less
-	Greater
+	LessThan
+	GreaterThan
 	Range         // ..
 	FatArrow      // =>
 	CompEqual     // ==
@@ -126,7 +136,7 @@ func (t *Token) ToString(s *State) string {
 		return "fn"
 	case For:
 		return "for"
-	case Greater:
+	case GreaterThan:
 		return ">"
 	case GreaterEqual:
 		return ">="
@@ -138,15 +148,15 @@ func (t *Token) ToString(s *State) string {
 		return "import"
 	case In:
 		return "in"
-	case LBrace:
+	case LCurlyBrace:
 		return "{"
-	case LBracket:
+	case LSquareBracket:
 		return "["
 	case LParen:
 		return "("
 	case LeftBitShift:
 		return "<<"
-	case Less:
+	case LessThan:
 		return "<"
 	case LessEqual:
 		return "<="
@@ -154,7 +164,7 @@ func (t *Token) ToString(s *State) string {
 		return "let"
 	case Match:
 		return "match"
-	case Member:
+	case MemberAccess:
 		return "."
 	case Minus:
 		return "-"
@@ -172,10 +182,10 @@ func (t *Token) ToString(s *State) string {
 		return "+"
 	case Pub:
 		return "pub"
-	case RBrace:
-		return "]"
-	case RBracket:
+	case RCurlyBrace:
 		return "}"
+	case RSquareBracket:
+		return "]"
 	case RParen:
 		return ")"
 	case Range:
@@ -209,6 +219,26 @@ func (t *Token) ToString(s *State) string {
 		return string(s.src[t.Start:t.End])
 	case True:
 		return "true"
+	case Assign:
+		return "="
+	case BitwiseAndAssign:
+		return "&="
+	case BitwiseNotAssign:
+		return "~="
+	case BitwiseOrAssign:
+		return "|="
+	case BitwiseXorAssign:
+		return "^="
+	case DivAssign:
+		return "/="
+	case MinusAssign:
+		return "-="
+	case ModuloAssign:
+		return "%="
+	case MultAssign:
+		return "*="
+	case PlusAssign:
+		return "+="
 	default:
 		panic(fmt.Sprintf("unexpected lexer.Kind: %#v", t.Kind))
 	}
